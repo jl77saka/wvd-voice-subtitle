@@ -18,11 +18,17 @@
 - 需要 **Windows 11 或 Windows 10 2004 及以上**（进程级 WASAPI 回环）；更低版本会退回整机回环（无法隔离其它程序的声音）。
 - 首次启动会稍微慢一点（单文件 exe 要解压到临时目录，约几秒）。
 
+### 更新
+- 双击 `wvd_updater.exe`：会到 GitHub Release 检查最新版本，有新版本时自动下载并覆盖 `wvd_voice_subtitle\`（浮窗位置/大小等本地设置保留）。
+- 更新前先关闭正在运行的字幕程序（浮窗上按 `Esc` 或点右上角 `✕`）。
+
 ## 文件（zip 内）
 
 | 文件 | 说明 |
 |---|---|
 | `wvd_subtitle.exe` | 独立版启动器（PyInstaller 单文件，免 Python）；要放在 `wvd_voice_subtitle` 文件夹里双击 |
+| `wvd_updater.exe` | 更新器：检查 GitHub Release 并自动下载覆盖（PyInstaller 单文件，免 Python） |
+| `version.txt` | 当前版本号 |
 | `overlay.py` | 置顶半透明字幕浮窗（tkinter，单 Canvas 自绘；窗口位置/大小存 `overlay_geom.json`） |
 | `live_match.py` | 实时匹配：每 0.25 秒查最近 2.2 秒音频 → 出 cue |
 | `match_engine.py` | 音频指纹查询匹配 |
