@@ -18,6 +18,11 @@
 - 需要 **Windows 11 或 Windows 10 2004 及以上**（进程级 WASAPI 回环）；更低版本会退回整机回环（无法隔离其它程序的声音）。
 - 首次启动会稍微慢一点（单文件 exe 要解压到临时目录，约几秒）。
 
+### 安卓版（测试版）
+- 安装包在仓库的 [`android/`](android/) 目录：**`android/wvd_subtitle_android_v1.1.apk`**（约 66 MB，Android 10 及以上，免 Python；用系统的音频回放捕获只抓游戏 `jp.co.drecom.wizardry.daphne` 的声音，浮窗显示字幕）。
+- 安装、用法、限制见 [`android/README.md`](android/README.md)。
+- v1.1：应用内可调**字幕框大小（50%–100%）与不透明度（20%–100%）**，实时生效并自动保存；浮窗带圆角描边。
+
 ### 更新
 - 双击 `wvd_updater.exe`：会到 GitHub Release 检查最新版本，有新版本时自动下载并覆盖 `wvd_voice_subtitle\`（浮窗位置/大小等本地设置保留）。
 - 更新前先关闭正在运行的字幕程序（浮窗上按 `Esc` 或点右上角 `✕`）。
