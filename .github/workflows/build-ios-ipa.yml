@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-ipa:
-    name: Build unsigned IPA (WVDData layout, full Index + SelfTest)
+    name: Build unsigned IPA (iOS 27, WVDData layout, full Index + SelfTest)
     runs-on: xcode-27
     defaults:
       run:
@@ -168,7 +168,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WVDSubtitle-iOS27-fix-WVDData-IPA
+          name: WVDSubtitle-iOS27-unsigned-IPA
           path: ios/dist/WVDSubtitle-iOS27-v0.1-fix-WVDData-unsigned.ipa
           retention-days: 30
 
@@ -176,7 +176,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fix-WVDData-build-log
+          name: ios-build-log
           path: ios/build.log
           if-no-files-found: ignore
           retention-days: 14
