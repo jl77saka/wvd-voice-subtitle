@@ -1,0 +1,44 @@
+name: WVDSubtitle
+options:
+  bundleIdPrefix: com.wvd.subtitle
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: NO
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  WVDSubtitle:
+    type: application
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: WVDSubtitle/Sources
+      - path: WVDSubtitle/WVDData
+        type: folder
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: WVDSubtitle/Info.plist
+        CODE_SIGN_ENTITLEMENTS: WVDSubtitle/WVDSubtitle.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.wvd.subtitle.ios
+        PRODUCT_NAME: WVDSubtitle
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "2"
+        SWIFT_STRICT_CONCURRENCY: minimal
+    dependencies:
+      - sdk: ScreenCaptureKit.framework
+      - sdk: AVKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreMedia.framework
+      - sdk: CoreVideo.framework
+      - sdk: CoreGraphics.framework
+      - sdk: UIKit.framework
+      - sdk: SwiftUI.framework

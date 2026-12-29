@@ -23,6 +23,23 @@
 - 安装、用法、限制见 [`android/README.md`](android/README.md)。
 - v1.1：应用内可调**字幕框大小（50%–100%）与不透明度（20%–100%）**，实时生效并自动保存；浮窗带圆角描边。
 
+### iOS 版（测试版，iOS / iPadOS 27 及以上）
+- 安装包在仓库的 [`ios/`](ios/) 目录：**`ios/wvd_subtitle_ios_v0.1_unsigned.ipa`**（约 52 MB，**未签名**；iOS/iPadOS 27.0 及以上真机，免 Python）。
+- 用 **ScreenCaptureKit** 捕获系统音频（只注册 `.audio` 输出、**不用麦克风**），识别与 PC / 安卓版相同的指纹库，字幕以**画中画（PiP）小窗卡片**显示在游戏上方（iOS 不允许跨 App 透明悬浮窗）。
+- 源码、构建方式、详细说明见 [`ios/README.md`](ios/README.md)。
+
+**安装（Windows 上用 iLoader，需自备 Apple ID）**
+1. 先打开 iPad / iPhone 的「开发者模式」：打开「设置」→「隐私与安全性」→ 找到「开发者模式（Developer Mode）」→ 开启开关 → 按提示重启 → 重启后选择 Enable，并输入密码确认。
+2. 电脑安装 [iLoader](https://iloader.app)，登录自己的 Apple ID，用数据线连着 iPad。
+3. iLoader 的 iDevice 处选中连接的设备，选择 **import ipa**，选 `ios/wvd_subtitle_ios_v0.1_unsigned.ipa` 安装。
+4. 装完在 iPad 的「设置 → 通用 → VPN 与 Device Management」里找到对应的开发者证书，选**信任**。
+5. 打开「WVD 实时字幕」：点「开始捕获（全屏）」→ 在系统弹窗里选「整个屏幕」→ 点「显示画中画」→ 切回游戏即可。
+   （注意：免费 Apple ID 签名的 App 7 天过期，到期需重新用 iLoader 安装；其他工具如 Sideloadly / SideStore / AltStore 装同一 IPA 也可以。）
+
+**关于全屏录制权限（隐私说明）**
+- Apple 的 ScreenCaptureKit 文档分别提供**音频捕获设置**（`SCStreamConfiguration.capturesAudio` 等）和**音频输出接口**（`SCStreamOutputType.audio`）；系统也明确要求必须通过**内容共享选择器**（`SCContentSharingPicker`）取得用户授权。
+- 换句话说，用 ScreenCaptureKit 就必须在弹出的系统选择器里选择「整个屏幕」——这看起来像是要「全屏录制」，可能会让人担心隐私问题。实际上本 App 只读取音频流（不注册屏幕画面输出）、不保存画面、不联网上传；音频只在本机内存里做指纹比对。
+
 ### 更新
 - 双击 `wvd_updater.exe`：会到 GitHub Release 检查最新版本，有新版本时自动下载并覆盖 `wvd_voice_subtitle\`（浮窗位置/大小等本地设置保留）。
 - 更新前先关闭正在运行的字幕程序（浮窗上按 `Esc` 或点右上角 `✕`）。

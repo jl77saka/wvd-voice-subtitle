@@ -1,0 +1,9 @@
+.DS_Store
+build/
+build-dd/
+build.log
+dist/
+*.xcuserstate
+xcuserdata/
+WVDSubtitle.xcodeproj/
+__pycache__/

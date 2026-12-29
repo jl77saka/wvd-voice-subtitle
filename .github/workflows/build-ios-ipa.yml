@@ -1,0 +1,182 @@
+name: Build iOS IPA (WVD Subtitle)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Build unsigned IPA (WVDData layout, full Index + SelfTest)
+    runs-on: xcode-27
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks | head -20
+
+      - name: Quick static sanity checks
+        run: |
+          set -e
+          test -f WVDSubtitle/Info.plist
+          test -f WVDSubtitle/Sources/Matcher.swift
+          test -f WVDSubtitle/Sources/Engine.swift
+          test -f WVDSubtitle/Sources/CaptureManager.swift
+          test -d WVDSubtitle/WVDData/Index
+          test -d WVDSubtitle/WVDData/SelfTest
+          test ! -e WVDSubtitle/Resources
+          ls -la WVDSubtitle/WVDData/Index WVDSubtitle/WVDData/SelfTest
+          python3 - << 'PY'
+          import pathlib
+          for p in sorted(pathlib.Path('WVDSubtitle/Sources').glob('*.swift')):
+              s = p.read_text(encoding='utf-8')
+              print(f"{p.name}: {len(s)} bytes, braces {s.count('{')}/{s.count('}')}, parens {s.count('(')}/{s.count(')')}")
+              assert s.count('{') == s.count('}'), f'unbalanced braces in {p.name}'
+              assert s.count('(') == s.count(')'), f'unbalanced parens in {p.name}'
+          src = pathlib.Path('WVDSubtitle/Sources/AppModel.swift').read_text(encoding='utf-8')
+          assert 'forResource: "Index"' not in src and 'forResource: "SelfTest"' not in src, 'old Bundle.main.url(forResource:) lookup still present'
+          assert 'WVDData' in src
+          PY
+
+      - name: Install XcodeGen + generate Xcode project
+        run: |
+          which xcodegen || brew install xcodegen
+          xcodegen --version
+          xcodegen generate --spec project.yml
+          echo "=== Resources/WVDData entries in generated pbxproj ==="
+          grep -n "WVDData\|PBXResourcesBuildPhase\|Resources" WVDSubtitle.xcodeproj/project.pbxproj | head -20 || true
+
+      - name: Compile unsigned .app (arm64, iOS 27)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project WVDSubtitle.xcodeproj \
+            -scheme WVDSubtitle \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build-dd \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build.log | tail -30
+          test -d build-dd/Build/Products/Release-iphoneos/WVDSubtitle.app
+
+      - name: Inspect built .app (WVDData layout checks, enforced)
+        run: |
+          python3 - << 'PY'
+          import plistlib, pathlib, os, hashlib, sys
+          app = pathlib.Path('build-dd/Build/Products/Release-iphoneos/WVDSubtitle.app')
+          print('APP:', app)
+          print('=== .app top-level ===')
+          for p in sorted(app.iterdir()):
+              print('  %-30s %s' % (p.name, 'dir' if p.is_dir() else 'file %d' % p.stat().st_size))
+          print('=== .app/WVDData tree ===')
+          wd = app / 'WVDData'
+          for p in sorted(wd.rglob('*')) if wd.is_dir() else []:
+              rel = str(p.relative_to(app))
+              print('  %-55s %s %d' % (rel + ('/' if p.is_dir() else ''), 'dir' if p.is_dir() else 'file', 0 if p.is_dir() else p.stat().st_size))
+
+          errors = []
+          # 1. no custom folder named Resources at .app root
+          res = app / 'Resources'
+          print('1. .app/Resources exists:', res.exists(), '(must be False)')
+          if res.exists(): errors.append('.app/Resources exists')
+
+          # 2/3. WVDData/Index and WVDData/SelfTest exist
+          idx = wd / 'Index'; st = wd / 'SelfTest'
+          print('2. .app/WVDData/Index exists:', idx.is_dir())
+          print('3. .app/WVDData/SelfTest exists:', st.is_dir())
+          if not idx.is_dir(): errors.append('WVDData/Index missing')
+          if not st.is_dir(): errors.append('WVDData/SelfTest missing')
+
+          # 4/5. all 7 files present with original SHA256
+          expected = {
+            'Index/fp_cids.bin':            (30520910, '19a0056dc6a141e2e983eddf760a40c1d54bd6c4dcef85dcaf984f9cd4ba4333'),
+            'Index/fp_frames.bin':          (30520910, 'a855863e2e16236548503dbc9cc510e071c23ea5df078cc99baf86a0ada77c5e'),
+            'Index/fp_hashes.bin':          (3189400,  '034d73a18c8a09f01e61fc381bd50abdb2a35e59ed07b02abdf6756c815abc5a'),
+            'Index/fp_offsets.bin':         (3189404,  'f5fcafec9017adf729d1009b5dbf24ac3e65f1897fa614ef07db3272da16cad6'),
+            'Index/lines.tsv':              (1595744,  '656869710187f5c4e681321deec71cb06dc6fcf2a6b7bda2938d1eb44ff66be5'),
+            'SelfTest/ref_query_hashes.bin':(14452,    'f809279b6f6ab97dfdef4b09807f0a72571a179a96746e4aef240a8cb590b359'),
+            'SelfTest/selftest_window.bin': (422400,   'd7c00db007e57960d253a855884301f8a0356d7b5a16dad5599ba193859c8f49'),
+          }
+          print('4/5. data files:')
+          for rel, (size, sha) in expected.items():
+              p = wd / rel
+              if not p.is_file():
+                  print('   MISSING  WVDData/%s' % rel); errors.append('missing ' + rel); continue
+              h = hashlib.sha256(p.read_bytes()).hexdigest()
+              ok = (p.stat().st_size == size and h == sha)
+              print('   %-4s WVDData/%-30s %-9d %s %s' % ('OK' if ok else 'BAD', rel, p.stat().st_size, h[:16], '' if ok else h))
+              if not ok: errors.append('sha/size mismatch ' + rel)
+          # list any unexpected entries under WVDData
+          actual = sorted(str(p.relative_to(wd)) for p in wd.rglob('*') if p.is_file()) if wd.is_dir() else []
+          print('   actual files under WVDData:', actual)
+
+          # 6. Info.plist
+          info = app / 'Info.plist'
+          raw = info.read_bytes()
+          pl = plistlib.loads(raw)
+          print('6. Info.plist at root:', info.is_file(), '| size', len(raw), '| sha256', hashlib.sha256(raw).hexdigest())
+          print('   CFBundleIdentifier:', repr(pl.get('CFBundleIdentifier')))
+          if pl.get('CFBundleIdentifier') != 'com.wvd.subtitle.ios': errors.append('bundle id')
+          if pl.get('CFBundlePackageType') != 'APPL': errors.append('package type')
+
+          # 7. CFBundleExecutable matches the actual Mach-O file name exactly (case sensitive)
+          exe = pl.get('CFBundleExecutable')
+          top_files = sorted(p.name for p in app.iterdir() if p.is_file())
+          print('7. CFBundleExecutable:', repr(exe), '| top-level files:', top_files)
+          print('   exact match (case-sensitive):', isinstance(exe, str) and exe in top_files)
+          if not (isinstance(exe, str) and exe in top_files): errors.append('CFBundleExecutable mismatch')
+          macho = (app / exe).read_bytes()[:4] if isinstance(exe, str) and (app / exe).is_file() else b''
+          print('   Mach-O magic:', macho.hex())
+          if macho.hex() != 'cffaedfe': errors.append('executable not a little-endian 64-bit Mach-O')
+
+          print('UIBackgroundModes:', pl.get('UIBackgroundModes'), '| MinimumOSVersion:', pl.get('MinimumOSVersion'), '| version', pl.get('CFBundleShortVersionString'), pl.get('CFBundleVersion'))
+          # Info.plist must equal the earlier main build
+          main_sha = 'b633616c95df407feb636c04cd3004cd0ef6e8501a6bfff2c04c717a34585a46'
+          print('Info.plist identical to main build:', hashlib.sha256(raw).hexdigest() == main_sha)
+
+          if errors:
+              print('ERRORS:', errors); sys.exit(1)
+          print('FIX-WVDDATA CHECK OK')
+          PY
+
+      - name: Package unsigned IPA (fix build, separate name, standard zip -qry)
+        run: |
+          rm -rf dist && mkdir -p dist/Payload
+          cp -R build-dd/Build/Products/Release-iphoneos/WVDSubtitle.app dist/Payload/
+          cd dist
+          zip -qry WVDSubtitle-iOS27-v0.1-fix-WVDData-unsigned.ipa Payload
+          ls -l WVDSubtitle-iOS27-v0.1-fix-WVDData-unsigned.ipa
+          shasum -a 256 WVDSubtitle-iOS27-v0.1-fix-WVDData-unsigned.ipa
+          python3 -c "
+          import zipfile
+          z=zipfile.ZipFile('WVDSubtitle-iOS27-v0.1-fix-WVDData-unsigned.ipa')
+          print('8. zip testzip:', z.testzip())
+          for i in z.infolist(): print('  %-72s %d' % (i.filename, i.file_size))
+          "
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WVDSubtitle-iOS27-fix-WVDData-IPA
+          path: ios/dist/WVDSubtitle-iOS27-v0.1-fix-WVDData-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload build log (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fix-WVDData-build-log
+          path: ios/build.log
+          if-no-files-found: ignore
+          retention-days: 14
