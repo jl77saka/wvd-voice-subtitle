@@ -19,9 +19,10 @@
 - 首次启动会稍微慢一点（单文件 exe 要解压到临时目录，约几秒）。
 
 ### 安卓版（测试版）
-- 安装包在仓库的 [`android/`](android/) 目录：**`android/wvd_subtitle_android_v1.1.apk`**（约 66 MB，Android 10 及以上，免 Python；用系统的音频回放捕获只抓游戏 `jp.co.drecom.wizardry.daphne` 的声音，浮窗显示字幕）。
+- 安装包在仓库的 [`android/`](android/) 目录：**`android/wvd_subtitle_android_v1.2.apk`**（约 66 MB，Android 10 及以上，免 Python；用系统的音频回放捕获只抓游戏 `jp.co.drecom.wizardry.daphne` 的声音，浮窗显示字幕）。
 - 安装、用法、限制见 [`android/README.md`](android/README.md)。
 - v1.1：应用内可调**字幕框大小（50%–100%）与不透明度（20%–100%）**，实时生效并自动保存；浮窗带圆角描边。
+- v1.2：台词修正（重打包）——与 PC 版 v1.2.0 同源，主要更新了**柚奈壬姬**与**雅蓓妮斯**的日文原文与中文译文。
 
 ### iOS 版（测试版，iOS / iPadOS 27 及以上）
 - 安装包在仓库的 [`ios/`](ios/) 目录：**`ios/wvd_subtitle_ios_v0.1_unsigned.ipa`**（约 52 MB，**未签名**；iOS/iPadOS 27.0 及以上真机，免 Python）。
